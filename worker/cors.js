@@ -4,7 +4,7 @@ const DEFAULT_ALLOWED_HEADERS = "content-type, authorization";
 const DEFAULT_ALLOWED_METHODS = "POST, OPTIONS";
 const LOCALHOST_PATTERN = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i;
 
-function parseAllowedOrigins(value) {
+export function parseAllowedOrigins(value) {
   if (typeof value !== "string") {
     return [];
   }

@@ -16,24 +16,12 @@ function cleanupExpiredEntries(timestamp) {
 }
 
 function getClientIp(request) {
-  const cfConnectingIp = request.headers.get("cf-connecting-ip");
-  if (cfConnectingIp) {
-    return cfConnectingIp.trim();
-  }
-
-  const forwardedFor = request.headers.get("x-forwarded-for");
-  if (forwardedFor) {
-    return forwardedFor.split(",")[0].trim();
-  }
-
-  return "unknown";
+  return request.headers.get("cf-connecting-ip")?.trim() || "unknown";
 }
 
-function buildClientKey(request, metadata = {}) {
-  const origin = request.headers.get("origin") || "no-origin";
-  const ip = getClientIp(request);
-  const source = metadata.source || "unknown-source";
-  return `${ip}::${origin}::${source}`;
+export async function checkRequestRateLimit(request, binding) {
+  // Share a counter across isolates using only the IP supplied by Cloudflare.
+  return binding ? binding.limit({ key: getClientIp(request) }) : { success: true };
 }
 
 function normalizeSource(value) {
@@ -75,7 +63,7 @@ export function checkAbuseProtection({ request, metadata = {}, messages, env }) 
     };
   }
 
-  const clientKey = buildClientKey(request, metadata);
+  const clientKey = getClientIp(request);
   const clientWindow = abuseState.get(clientKey) || {
     count: 0,
     resetAt: timestamp + runtimeConfig.rateLimitWindowMs,

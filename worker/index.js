@@ -20,7 +20,7 @@ import {
   validateProviderConfig,
 } from "./providers/index.js";
 import { resolveCors } from "./cors.js";
-import { checkAbuseProtection } from "./abuse.js";
+import { checkAbuseProtection, checkRequestRateLimit } from "./abuse.js";
 import { logError, logInfo, logWarn } from "./logger.js";
 import { ProviderError } from "./providers/provider-error.js";
 import {
@@ -41,14 +41,38 @@ function json(data, init = {}, corsHeaders = {}) {
   });
 }
 
-function readContentLength(request) {
-  const raw = request.headers.get("content-length");
-  if (!raw) {
+async function readRequestBody(request, maxBytes) {
+  const declaredLength = Number(request.headers.get("content-length"));
+  if (declaredLength > maxBytes) {
     return null;
   }
+  if (!request.body) {
+    return "";
+  }
 
-  const parsed = Number.parseInt(raw, 10);
-  return Number.isFinite(parsed) ? parsed : null;
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
+  let bytesRead = 0;
+  let text = "";
+
+  try {
+    // Count wire bytes before decoding and stop reading as soon as the limit is crossed.
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) {
+        return text + decoder.decode();
+      }
+
+      bytesRead += value.byteLength;
+      if (bytesRead > maxBytes) {
+        void reader.cancel().catch(() => {});
+        return null;
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+  } finally {
+    reader.releaseLock();
+  }
 }
 
 function buildFallbackResponse({
@@ -218,12 +242,56 @@ export default {
       );
     }
 
-    const contentLength = readContentLength(request);
-    if (contentLength !== null && contentLength > MAX_REQUEST_BODY_LENGTH) {
+    const isAnalytics = pathname === EVENTS_API_PATH;
+    const rateLimiter = isAnalytics ? env.EVENTS_RATE_LIMITER : env.CHAT_RATE_LIMITER;
+    // Limit requests before reading bodies, logging analytics, or calling Siteverify.
+    try {
+      const { success } = await checkRequestRateLimit(request, rateLimiter);
+      if (!success) {
+        return json(
+          buildChatError({
+            code: "rate_limited",
+            message: "Too many requests. Please wait a moment and try again.",
+            requestId,
+          }),
+          { status: 429, headers: { "retry-after": "60" } },
+          cors.headers,
+        );
+      }
+    } catch {
+      logError("abuse.rate_limiter_unavailable", { requestId, pathname }, env);
       return json(
         buildChatError({
-          code: "request_too_large",
-          message: `Request body must be ${MAX_REQUEST_BODY_LENGTH} bytes or fewer.`,
+          code: "rate_limiter_unavailable",
+          message: "Request protection is temporarily unavailable. Please try again.",
+          requestId,
+        }),
+        { status: 503 },
+        cors.headers,
+      );
+    }
+
+    const maxBodyBytes = isAnalytics ? MAX_EVENT_BODY_LENGTH : MAX_REQUEST_BODY_LENGTH;
+    let rawBody;
+    try {
+      rawBody = await readRequestBody(request, maxBodyBytes);
+    } catch {
+      return json(
+        buildChatError({
+          code: "invalid_body",
+          message: "The request body could not be read.",
+          requestId,
+        }),
+        { status: 400 },
+        cors.headers,
+      );
+    }
+
+    if (rawBody === null) {
+      return json(
+        buildChatError({
+          code: isAnalytics ? "event_request_too_large" : "request_too_large",
+          message: `Request body must be ${maxBodyBytes} bytes or fewer.`,
           requestId,
         }),
         { status: 413 },
@@ -231,60 +299,35 @@ export default {
       );
     }
 
-    if (pathname === EVENTS_API_PATH) {
-      if (contentLength !== null && contentLength > MAX_EVENT_BODY_LENGTH) {
-        return json(
-          buildChatError({
-            code: "event_request_too_large",
-            message: `Analytics request body must be ${MAX_EVENT_BODY_LENGTH} bytes or fewer.`,
-            requestId,
-          }),
-          { status: 413 },
-          cors.headers,
-        );
-      }
+    if (!rawBody.trim()) {
+      return json(
+        buildChatError({
+          code: "empty_body",
+          message: "Request body must not be empty.",
+          requestId,
+        }),
+        { status: 400 },
+        cors.headers,
+      );
+    }
 
+    let payload;
+    try {
+      payload = JSON.parse(rawBody);
+    } catch {
+      return json(
+        buildChatError({
+          code: "invalid_json",
+          message: "Request body must be valid JSON.",
+          requestId,
+        }),
+        { status: 400 },
+        cors.headers,
+      );
+    }
+
+    if (isAnalytics) {
       try {
-        const rawBody = await request.text();
-        if (!rawBody.trim()) {
-          return json(
-            buildChatError({
-              code: "empty_body",
-              message: "Request body must not be empty.",
-              requestId,
-            }),
-            { status: 400 },
-            cors.headers,
-          );
-        }
-
-        if (rawBody.length > MAX_EVENT_BODY_LENGTH) {
-          return json(
-            buildChatError({
-              code: "event_request_too_large",
-              message: `Analytics request body must be ${MAX_EVENT_BODY_LENGTH} bytes or fewer.`,
-              requestId,
-            }),
-            { status: 413 },
-            cors.headers,
-          );
-        }
-
-        let payload;
-        try {
-          payload = JSON.parse(rawBody);
-        } catch {
-          return json(
-            buildChatError({
-              code: "invalid_json",
-              message: "Request body must be valid JSON.",
-              requestId,
-            }),
-            { status: 400 },
-            cors.headers,
-          );
-        }
-
         const parsedEvent = parseAnalyticsEvent(payload);
         if (!parsedEvent.ok) {
           return json(
@@ -333,66 +376,7 @@ export default {
       }
     }
 
-    const providerConfig = validateProviderConfig(env);
-    if (!providerConfig.ok) {
-      logError(
-        "provider.config_missing_secret",
-        {
-          requestId,
-          provider: providerConfig.provider,
-          missingSecrets: providerConfig.missingSecrets,
-        },
-        env,
-      );
-      return buildFallbackResponse({
-        requestId,
-        provider: providerConfig.provider,
-        reason: "missing_provider_secret",
-      }, cors.headers);
-    }
-
     try {
-      const rawBody = await request.text();
-
-      if (!rawBody.trim()) {
-        return json(
-          buildChatError({
-            code: "empty_body",
-            message: "Request body must not be empty.",
-            requestId,
-          }),
-          { status: 400 },
-          cors.headers,
-        );
-      }
-
-      if (rawBody.length > MAX_REQUEST_BODY_LENGTH) {
-        return json(
-          buildChatError({
-            code: "request_too_large",
-            message: `Request body must be ${MAX_REQUEST_BODY_LENGTH} bytes or fewer.`,
-            requestId,
-          }),
-          { status: 413 },
-          cors.headers,
-        );
-      }
-
-      let payload;
-      try {
-        payload = JSON.parse(rawBody);
-      } catch {
-        return json(
-          buildChatError({
-            code: "invalid_json",
-            message: "Request body must be valid JSON.",
-            requestId,
-          }),
-          { status: 400 },
-          cors.headers,
-        );
-      }
-
       const parsedRequest = parseChatRequest(payload);
 
       if (!parsedRequest.ok) {
@@ -404,6 +388,24 @@ export default {
           { status: 400 },
           cors.headers,
         );
+      }
+
+      const providerConfig = validateProviderConfig(env);
+      if (!providerConfig.ok) {
+        logError(
+          "provider.config_missing_secret",
+          {
+            requestId,
+            provider: providerConfig.provider,
+            missingSecrets: providerConfig.missingSecrets,
+          },
+          env,
+        );
+        return buildFallbackResponse({
+          requestId,
+          provider: providerConfig.provider,
+          reason: "missing_provider_secret",
+        }, cors.headers);
       }
 
       const { messages, turnstileToken } = parsedRequest.data;

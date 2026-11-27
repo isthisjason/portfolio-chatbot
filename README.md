@@ -40,7 +40,8 @@ portfolio-chatbot/
 ## Local workflow
 
 ```bash
-npm install
+nvm use
+npm ci
 npm run build
 npm run dev:worker
 ```
@@ -51,10 +52,7 @@ In another terminal:
 npm run preview:demo
 ```
 
-Then open either:
-
-- `http://127.0.0.1:4173/public/demo.html`
-- `http://127.0.0.1:4173/dist/demo.html`
+Open `http://127.0.0.1:4173/demo.html`. The preview command builds the widget and serves only `dist/` on localhost.
 
 ## Embed into the portfolio
 
@@ -94,7 +92,8 @@ Global config:
 - `window.PortfolioChatbotConfig.starterQuestions` (optional `string[]` or `|`-delimited string)
 - `window.PortfolioChatbotConfig.analyticsEnabled` (optional, default `true`)
 - `window.PortfolioChatbotConfig.source` (optional, default `portfolio-widget`)
-- `window.PortfolioChatbotConfig.turnstileToken` (optional; only needed when Turnstile is required)
+- `window.PortfolioChatbotConfig.turnstileSiteKey` (required to generate tokens when Turnstile is enabled)
+- `window.PortfolioChatbotConfig.turnstileToken` (optional token supplied by an external integration for the `portfolio_chat` action)
 
 Script `data-*` attributes (optional):
 
@@ -104,6 +103,7 @@ Script `data-*` attributes (optional):
 - `data-starter-questions` (pipe-delimited)
 - `data-analytics-enabled` (`true`/`false`)
 - `data-source`
+- `data-turnstile-site-key`
 - `data-turnstile-token`
 
 Resolution order:
@@ -303,14 +303,15 @@ The Worker includes a lightweight abuse layer before provider calls.
 
 Current protections:
 
-- request body size limits
+- streaming request limits of 25,000 bytes for chat and 6,000 bytes for analytics
 - message count and message length validation
 - origin allowlist checks
-- per-client in-memory rate limiting using IP, origin, and request source
+- Cloudflare rate limiting by client IP before body processing, Turnstile verification, and analytics logging
+- isolate-local chat rate limiting by client IP
 - minimum interval protection between requests per client key
 - duplicate-burst detection for repeated user messages
 - trusted source allowlist via `ALLOWED_SOURCES`
-- optional Turnstile verification when `TURNSTILE_REQUIRED=true`
+- Turnstile token, hostname, and `portfolio_chat` action verification when `TURNSTILE_REQUIRED=true`
 
 Current defaults:
 
@@ -324,9 +325,9 @@ Current defaults:
 
 Notes:
 
-- this rate limiting is isolate-local, so it is intentionally lightweight rather than durable
-- it is good enough as a first pass for normal portfolio widget traffic
-- if traffic grows, the next step is durable rate limiting with Cloudflare KV, Durable Objects, or another shared store
+- Cloudflare limits each IP to approximately 30 chat requests and 60 analytics requests per minute per location
+- the isolate-local chat limiter also applies the application settings above
+- deploy the current widget to its embedding site before enforcing the Turnstile action on the Worker
 
 ## Analytics and observability
 
@@ -462,15 +463,14 @@ npm run preview:demo
 
 Then open:
 
-- `http://127.0.0.1:4173/public/demo.html`
-- or `http://127.0.0.1:4173/dist/demo.html`
+- `http://127.0.0.1:4173/demo.html`
 
 The demo points to `http://127.0.0.1:8787` by default and stores overrides in local storage.
 
 You can also override the API target with a query param:
 
 ```text
-http://127.0.0.1:4173/public/demo.html?apiBaseUrl=http://127.0.0.1:8787
+http://127.0.0.1:4173/demo.html?apiBaseUrl=http://127.0.0.1:8787
 ```
 
 What to verify in the widget:

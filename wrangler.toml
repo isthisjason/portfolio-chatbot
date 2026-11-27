@@ -6,6 +6,16 @@ workers_dev = true
 [observability]
 enabled = true
 
+[[ratelimits]]
+name = "CHAT_RATE_LIMITER"
+namespace_id = "121690110"
+simple = { limit = 30, period = 60 }
+
+[[ratelimits]]
+name = "EVENTS_RATE_LIMITER"
+namespace_id = "121690111"
+simple = { limit = 60, period = 60 }
+
 [vars]
 APP_ENV = "production"
 ALLOWED_ORIGINS = "https://jasonpeng.dev,https://www.jasonpeng.dev,https://jasonpengdevsite.shuangzp.workers.dev"
@@ -23,6 +33,16 @@ TURNSTILE_REQUIRED = "true"
 
 [env.preview]
 workers_dev = true
+
+[[env.preview.ratelimits]]
+name = "CHAT_RATE_LIMITER"
+namespace_id = "121690112"
+simple = { limit = 30, period = 60 }
+
+[[env.preview.ratelimits]]
+name = "EVENTS_RATE_LIMITER"
+namespace_id = "121690113"
+simple = { limit = 60, period = 60 }
 
 [env.preview.vars]
 APP_ENV = "preview"

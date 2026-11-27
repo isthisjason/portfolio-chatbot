@@ -1,7 +1,15 @@
 import { getProviderSecrets, getRuntimeConfig } from "./env.js";
+import { parseAllowedOrigins } from "./cors.js";
 
 const TURNSTILE_VERIFY_URL =
   "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+const TURNSTILE_ACTION = "portfolio_chat";
+
+function isAllowedHostname(hostname, allowedOrigins) {
+  return typeof hostname === "string" && parseAllowedOrigins(allowedOrigins).some(
+    (origin) => URL.parse(origin)?.hostname === hostname.toLowerCase(),
+  );
+}
 
 export async function verifyTurnstileToken({ request, token, env }) {
   const runtimeConfig = getRuntimeConfig(env);
@@ -28,10 +36,7 @@ export async function verifyTurnstileToken({ request, token, env }) {
     };
   }
 
-  const ip =
-    request.headers.get("cf-connecting-ip")?.trim() ||
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    "";
+  const ip = request.headers.get("cf-connecting-ip")?.trim();
 
   const formData = new URLSearchParams();
   formData.set("secret", secrets.turnstileSecretKey);
@@ -57,7 +62,7 @@ export async function verifyTurnstileToken({ request, token, env }) {
   }
 
   const payload = await response.json();
-  if (!payload.success) {
+  if (payload.success !== true) {
     return {
       ok: false,
       code: "turnstile_failed",
@@ -65,6 +70,18 @@ export async function verifyTurnstileToken({ request, token, env }) {
       details: Array.isArray(payload["error-codes"])
         ? payload["error-codes"].slice(0, 5)
         : undefined,
+    };
+  }
+
+  // Siteverify authenticates the token and reports where and why it was issued.
+  if (
+    !isAllowedHostname(payload.hostname, runtimeConfig.allowedOrigins) ||
+    payload.action !== TURNSTILE_ACTION
+  ) {
+    return {
+      ok: false,
+      code: "turnstile_context_mismatch",
+      message: "Captcha verification did not match this chat. Please reload and try again.",
     };
   }
 

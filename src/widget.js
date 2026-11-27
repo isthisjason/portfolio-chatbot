@@ -226,6 +226,8 @@ async function ensureTurnstileWidget() {
 
   state.turnstileWidgetId = window.turnstile.render(container, {
     sitekey: state.config.turnstileSiteKey,
+    // The Worker verifies this action in the Siteverify response.
+    action: "portfolio_chat",
     size: "compact",
     execution: "execute",
   });

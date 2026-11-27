@@ -3,20 +3,26 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "packageManager": "npm@11.21.3",
+  "engines": {
+    "node": "^24.22.3",
+    "npm": "^11.21.3"
+  },
   "scripts": {
     "build": "npm run build:widget",
     "build:widget": "node ./scripts/build-widget.mjs",
     "dev:worker": "wrangler dev worker/index.js",
     "deploy:worker": "wrangler deploy",
     "deploy:worker:preview": "wrangler deploy --env preview",
-    "deploy:worker:production": "wrangler deploy",
-    "preview:demo": "python3 -m http.server 4173",
+    "deploy:worker:production": "wrangler deploy --env=\"\"",
+    "preview:demo": "npm run build:widget && python3 -m http.server 4173 --bind 127.0.0.1 --directory dist",
     "test:worker": "node ./scripts/test-worker.mjs",
+    "test:security": "node --test ./scripts/test-security.mjs",
     "test:guardrails": "node ./scripts/test-guardrails.mjs",
     "context:check": "node ./scripts/context-maintenance-check.mjs",
     "logs:tail": "wrangler tail"
   },
   "devDependencies": {
-    "wrangler": "^4.10.0"
+    "wrangler": "4.169.0"
   }
 }
