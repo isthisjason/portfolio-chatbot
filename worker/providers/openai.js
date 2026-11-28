@@ -40,6 +40,8 @@ export async function generateOpenAIChatReply({ messages, systemPrompt, env }) {
       instructions: systemPrompt,
       input: messages.map(toInputMessage),
       max_output_tokens: runtimeConfig.maxOutputTokens,
+      // Preserve the short reply budget for visible text when using Luna.
+      ...(model === "gpt-6-luna" ? { reasoning: { effort: "none" } } : {}),
     }),
   });
 
