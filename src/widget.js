@@ -213,23 +213,13 @@ async function ensureTurnstileWidget() {
     return state.turnstileWidgetId;
   }
 
-  let container = document.getElementById(TURNSTILE_CONTAINER_ID);
-  if (!container) {
-    container = document.createElement("div");
-    container.id = TURNSTILE_CONTAINER_ID;
-    container.setAttribute(
-      "style",
-      "position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0.01;pointer-events:none;overflow:hidden;z-index:-1;",
-    );
-    document.body.appendChild(container);
-  }
-
-  state.turnstileWidgetId = window.turnstile.render(container, {
+  state.turnstileWidgetId = window.turnstile.render(state.elements.turnstile, {
     sitekey: state.config.turnstileSiteKey,
     // The Worker verifies this action in the Siteverify response.
     action: "portfolio_chat",
     size: "compact",
     execution: "execute",
+    appearance: "interaction-only",
   });
 
   return state.turnstileWidgetId;
@@ -253,19 +243,26 @@ async function acquireTurnstileToken() {
     window.turnstile.reset(widgetId);
   } catch {}
 
-  window.turnstile.execute(widgetId);
+  const container = state.elements.turnstile;
+  container.hidden = false;
+  try {
+    window.turnstile.execute(widgetId);
 
-  const maxWaitMs = 7000;
-  const stepMs = 100;
-  for (let elapsed = 0; elapsed < maxWaitMs; elapsed += stepMs) {
-    const token = window.turnstile.getResponse(widgetId);
-    if (token) {
-      return token;
+    const maxWaitMs = 7000;
+    const stepMs = 100;
+    for (let elapsed = 0; elapsed < maxWaitMs; elapsed += stepMs) {
+      const token = window.turnstile.getResponse(widgetId);
+      if (token) {
+        return token;
+      }
+      await sleep(stepMs);
     }
-    await sleep(stepMs);
-  }
 
-  throw new Error("Turnstile token acquisition timed out.");
+    throw new Error("Turnstile token acquisition timed out.");
+  } finally {
+    // Any completion or failure UI belongs to the current verification attempt.
+    container.hidden = true;
+  }
 }
 
 function trackEvent(event, metadata = {}) {
@@ -715,6 +712,7 @@ function createMarkup(config) {
             </div>
           </div>
 
+          <slot name="turnstile"></slot>
           <form class="pcw-form">
             <label class="pcw-visually-hidden" for="pcw-input">
               Ask a question
@@ -816,12 +814,19 @@ function mountWidget(overrides = {}) {
 
   const shadowRoot = host.attachShadow({ mode: "open" });
   shadowRoot.innerHTML = createMarkup(config);
+  // Keep the container in the light DOM for Turnstile and display it inside the chat.
+  const turnstile = document.createElement("div");
+  turnstile.id = TURNSTILE_CONTAINER_ID;
+  turnstile.slot = "turnstile";
+  turnstile.hidden = true;
+  host.append(turnstile);
   document.body.append(host);
 
   state.mounted = true;
   state.config = config;
   state.elements = {
     host,
+    turnstile,
     panel: shadowRoot.querySelector(".pcw-panel"),
     launcher: shadowRoot.querySelector(".pcw-launcher"),
     close: shadowRoot.querySelector(".pcw-close"),
@@ -849,6 +854,9 @@ function unmountWidget() {
   }
 
   document.removeEventListener("keydown", onDocumentKeydown);
+  if (state.turnstileWidgetId !== null) {
+    window.turnstile.remove(state.turnstileWidgetId);
+  }
   state.elements.host?.remove();
   state.mounted = false;
   state.open = false;

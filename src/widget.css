@@ -15,6 +15,8 @@
   right: 20px;
   bottom: 20px;
   z-index: 2147483000;
+  /* Let taps through the empty space beside the launcher on narrow screens. */
+  pointer-events: none;
   color: var(--pcw-text);
   --pcw-accent: #e39a72;
   --pcw-accent-strong: #cf7f53;
@@ -90,6 +92,7 @@
 }
 
 .pcw-launcher {
+  pointer-events: auto;
   width: 60px;
   height: 60px;
   border: 0;
