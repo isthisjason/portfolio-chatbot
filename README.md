@@ -508,7 +508,7 @@ Request body:
   "messages": [
     {
       "role": "user",
-      "content": "What kind of engineer is Jason?"
+      "content": "What kind of developer is Jason?"
     }
   ],
   "metadata": {
@@ -535,10 +535,10 @@ Success response:
 
 ```json
 {
-  "reply": "Jason comes across as a product-minded full-stack engineer with strong emphasis on grounded execution.",
+  "reply": "Jason is a full-stack developer who has built and deployed production web applications.",
   "meta": {
     "requestId": "2c68b72c-65b7-4d46-bc26-31fe5d4a6a4d",
-    "model": "gpt-4.1-mini",
+    "model": "gpt-6-luna",
     "provider": "openai",
     "grounded": true,
     "fallback": false,
@@ -551,7 +551,7 @@ Safe fallback response:
 
 ```json
 {
-  "reply": "I don't have enough documented context to answer that confidently yet. You can ask about Jason's projects like Prairie Amber Cattery or CashFlowGo, or about experience, stack, and strengths instead.",
+  "reply": "I don't have enough documented context to answer that confidently yet. You can ask about Jason's projects like Weave or Prairie Amber Cattery or 2D Action RPG, or about experience, stack, and strengths instead.",
   "meta": {
     "requestId": "173a7c92-2df8-4914-bff0-11e2a71d4704",
     "model": "fallback",

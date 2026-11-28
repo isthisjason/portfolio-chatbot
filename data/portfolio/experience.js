@@ -5,8 +5,8 @@ export const experience = [
     period: "Sept. 2018 - Dec. 2021",
     location: "Calgary, AB",
     highlights: [
-      "Delivered video content for multiple clients while consistently meeting tight deadlines with minimal supervision.",
-      "Improved storytelling impact through intentional sound design and visual composition.",
+      "Edited client videos and made creative decisions about visual style and sound design.",
+      "Coordinated multiple projects with clients and delivered edits under tight deadlines.",
     ],
     technologies: ["Video editing", "Sound design", "Visual composition"],
   },
@@ -16,8 +16,8 @@ export const experience = [
     period: "May 2017 - March 2020",
     location: "Calgary, AB",
     highlights: [
-      "Served high volumes of customers daily and resolved inquiries efficiently in a fast-paced retail environment.",
-      "Onboarded and mentored new staff, helping improve team readiness and procedural consistency.",
+      "Helped customers on the sales floor, stocked shelves, and checked inventory counts.",
+      "Trained and mentored new associates during high-volume periods.",
     ],
     technologies: ["Customer support", "Team onboarding", "Operations"],
   },

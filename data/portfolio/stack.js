@@ -7,6 +7,7 @@ export const stack = {
     "Scala",
     "TypeScript",
     "JavaScript",
+    "GDScript",
   ],
   frontend: [
     "React",
@@ -17,9 +18,11 @@ export const stack = {
     "HTML",
     "CSS",
   ],
-  backend: ["Django", "Node.js"],
-  infrastructure: ["Cloudflare Pages", "Render", "Linux"],
-  databases: [],
+  backend: ["Django", "Node.js", "Spring Boot", "FastAPI", "REST APIs"],
+  infrastructure: ["Cloudflare Workers", "Cloudflare R2", "AWS", "Docker", "Git", "CI/CD"],
+  databases: ["PostgreSQL", "Cloudflare D1"],
+  aiAndMedia: ["ComfyUI", "MiniMax H3", "PyTorch", "OpenAI API"],
+  gameDevelopment: ["Godot 4", "WebAssembly"],
   security: [
     "Session authentication",
     "CSRF protection",

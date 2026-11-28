@@ -59,9 +59,9 @@ function testUnsupportedClaimsFallback() {
 }
 
 function testConciseRecruiterAppropriateResponse() {
-  const longReply = `${"Jason is a strong engineer with practical full-stack experience. ".repeat(30)}He has shipped production applications.`;
+  const longReply = `${"Jason is a developer with practical full-stack experience. ".repeat(30)}He has shipped production applications.`;
   const result = enforceResponseGuardrails({
-    userMessage: "What kind of engineer is Jason?",
+    userMessage: "What kind of developer is Jason?",
     reply: longReply,
   });
 

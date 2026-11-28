@@ -152,7 +152,7 @@ async function testMissingSecretFallback() {
       messages: [
         {
           role: "user",
-          content: "What kind of engineer is Jason?",
+          content: "What kind of developer is Jason?",
         },
       ],
       metadata: {

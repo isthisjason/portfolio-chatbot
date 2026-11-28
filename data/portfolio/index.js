@@ -45,6 +45,7 @@ export function getPortfolioData() {
       name: String(project.name || "").trim(),
       oneLiner: String(project.oneLiner || "").trim(),
       status: String(project.status || "").trim(),
+      period: String(project.period || "").trim(),
       stack: compactStringList(project.stack || []),
       themes: compactStringList(project.themes || []),
       strengthsShown: compactStringList(project.strengthsShown || []),
@@ -67,6 +68,7 @@ export function getPortfolioData() {
       field: String(item.field || "").trim(),
       period: String(item.period || "").trim(),
       gpa: String(item.gpa || "").trim(),
+      distinction: String(item.distinction || "").trim(),
     })),
     stack: {
       languages: compactStringList(stack.languages || []),
@@ -74,6 +76,8 @@ export function getPortfolioData() {
       backend: compactStringList(stack.backend || []),
       infrastructure: compactStringList(stack.infrastructure || []),
       databases: compactStringList(stack.databases || []),
+      aiAndMedia: compactStringList(stack.aiAndMedia || []),
+      gameDevelopment: compactStringList(stack.gameDevelopment || []),
       security: compactStringList(stack.security || []),
     },
     boundaries: {

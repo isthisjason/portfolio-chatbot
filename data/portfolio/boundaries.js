@@ -2,7 +2,7 @@ export const boundaries = {
   allowedTopics: [
     "resume and portfolio content",
     "public projects and technical decisions",
-    "engineering strengths and preferred kinds of work",
+    "software development strengths and preferred kinds of work",
     "publicly shared stack, tools, and technologies",
   ],
   restrictedTopics: [

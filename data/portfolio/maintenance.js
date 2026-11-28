@@ -1,9 +1,8 @@
 export const maintenance = {
-  updatedAt: "2026-04-04",
+  updatedAt: "2026-11-28",
   sourceOfTruth: [
-    "Latest resume PDF",
-    "Portfolio Projects section",
-    "Deployed project links and stack notes",
+    "Public portfolio education, projects, experience, and skills at https://www.jasonpeng.dev/",
+    "Public project sites and repositories linked from the portfolio",
   ],
   reviewCadenceDays: 30,
 };
